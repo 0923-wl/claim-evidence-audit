@@ -1,0 +1,92 @@
+# SUBMISSION — 论文逻辑与论证审查 Skill（claim-evidence-audit）
+
+挑战：challenge-16d4414d（论文论证与章节一致性审查 Skill）
+作品：一个可被 Agent 加载的审查 Skill + 自动复核脚本，GitHub 公开链接见 `GITHUB_URL.txt`。
+
+## 一、好任务：解决什么真实问题
+
+论文里最难查的不是错别字和格式，而是**主张与证据之间的断裂**：结论强度超出数据
+支撑范围、引用不支持所引表述、方法回答不了研究问题、统计口径与结论方向相反、
+引言承诺的分析结果章没有交付、相关被写成因果。
+
+现有 AI Agent 做这类审查的失败高度集中在七处：做成摘要复述式读后感、定位只到
+章节名、把对照/假设/转述误判为缺陷、严重度全部标"中"、建议不可执行、长文截断
+仍宣称全文审完、没有可复核的过程记录。本作品针对这七个失败点给出**程序化约束**：
+每条问题必须带逐字摘录并被脚本核对原文、每条建议必须落到具体句子、六类 facet
+必须逐一给出检查结论、截断必须如实申报。这不是一个提示词，而是一套让基础 Agent
+稳定产出可交付审查结果的流水线规范。
+
+## 二、好作品：怎么用
+
+### 结构
+
+```
+SKILL.md                     # Skill 本体：YAML frontmatter + 十段操作规程
+references/workflow.md       # 全流程操作手册与预算分配（64 请求/900 秒）
+references/checks.md         # 六类检查项判定细则与正反例、跨章节矩阵、防误读清单
+references/severity-rubric.md# 严重度四级判据（critical/major/minor/info）
+references/output-schema.md  # result.json 字段规范与 contract 适配规则
+references/example-output.md # 最小调用示例（自造文本，已标注为示意输出）
+scripts/verify_audit.py      # 自动复核脚本（仅标准库，Python≥3.8）
+```
+
+### 用法（Agent 侧）
+
+1. 平台把 Skill 安装到 `/skills/weekly-skill`，案例输入为 `/input/case.json` + `task.md`。
+2. Agent 按 SKILL.md 执行 Stage 0–8：输入识别 → 结构索引 → 主张清单 → 六类核查 +
+   跨章节矩阵 → 严重度分级 → 修订建议 → 写 `/app/output/result.json` → 跑复核脚本。
+3. 最终交付 `result.json` + `verification_report.json`（机械复核证据）。
+
+### 用法（人工侧）
+
+任何人对一篇论文做审查，都可让 Agent 加载本 Skill 直接说"审查这篇论文"；
+或按 `references/example-output.md` 的输入输出约定手动复跑脚本。
+
+### 输出形态（result.json 核心字段）
+
+- `coverage`：全文覆盖状态（是否截断、哪些章节已查/未查）。
+- `facet_results`：六类检查（事实核验/引用支持/方法设计/统计报告/论证链/规范一致性）
+  逐类给出"发现 N 条 / 未发现 / 无法检查及原因"。
+- `claims`：主张清单，区分作者主张/引用观点/假设情形/对照设置及强度限定。
+- `findings`：逐条问题 = 类别 + 类型 + 严重度 + 原文定位 + ≤40 字逐字摘录 +
+  判断依据（引用对方位置）+ 影响说明 + 可执行修订（补什么证据/改哪句/降哪个结论）。
+- `passed_checks / needs_review / unchecked_items / uncertainty_notes`：如实申报
+  查过什么、什么待复核、什么没查、判断不确定性。
+- 若 case.json 定义了 `output_contract`，其全部必填字段会被映射进 result.json 顶层。
+
+## 三、好效果：对比与证据
+
+### 与基础 Agent 的对照逻辑（平台侧）
+
+平台用相同案例对基础 Agent 与加载本 Skill 的 Agent 做对照。本 Skill 针对的七类
+失败模式即对照增益的直接来源：
+
+| 失败模式 | 本 Skill 的程序化约束 |
+|----------|----------------------|
+| 摘要复述式审查 | 六类 facet_results 必须逐类给出检查结论，禁止整体性评语 |
+| 定位只到章节名 | 强制 ≤40 字逐字摘录，脚本核对子串匹配 |
+| 误判对照/假设/转述 | 防误读清单 + 主张四分类（author_claim/cited_view/hypothesis/control_setup） |
+| 严重度一律"中" | 四级判据 + 每条强制分级依据 + 同档报警 |
+| 建议不可执行 | 修订三选一（补证据/改句子/降结论），空话检测 |
+| 截断仍称全文审完 | coverage.source_complete + unchecked_items 强制申报 |
+| 无可复核记录 | verification_report.json + /app/work 中间产物落盘 |
+
+### 机械复核证据（本地自测）
+
+`scripts/verify_audit.py` 在合成示例上验证通过（PASS，0 错误 0 警告）；
+人为注入 3 类缺陷（伪造摘录、删 facet、编造计数、空话建议）后，脚本全部检出
+（FAIL，6 errors），证明复核机制有效。示例见 `references/example-output.md`
+（已标注为示意输出，非正式案例结果）。
+
+### 创新增量
+
+- **主张—证据逐条对齐**：跨章节矩阵逐条对齐"摘要↔引言↔方法↔结果↔讨论"，
+  不允许抽查，断点即 cross_section finding。
+- **摘录可机械核验**：quote 必须是原文归一化子串，评审可独立复核，
+  杜绝"幻觉摘录"。
+- **可解释严重度**：影响范围/可修正性/复现性三维判据，输出修订优先序。
+
+### 边界与限制
+
+不负责文字润色、查重、参考文献格式、统计复算、投稿策略。引用支持类检查只核
+"表述与使用是否自洽"，外部文献不可获取时标 needs_review，不臆断。
