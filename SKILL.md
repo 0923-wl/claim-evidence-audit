@@ -175,6 +175,8 @@ summary 计数一致、空话建议拦截、location 与结构索引一致。
 FAIL 逐条修复重跑直至 PASS；无法修复项如实写入 `uncertainty_notes`。
 交付前用 `python -c "import json;json.load(open('/app/output/result.json'))"`
 做一次 JSON 合法性往返检查（骨架+增量写入过程中可能产生尾逗号/截断）。
+预算允许时把校验脚本跑**两遍**（修改后再跑一次确认 PASS），以两次 PASS 的
+verification_report.json 为准——重复运行下结果应稳定。
 `verification_report.json` 必须随 result.json 一起交付。
 
 ## 9. 预算分配（64 请求/900 秒）
@@ -210,5 +212,6 @@ FAIL 逐条修复重跑直至 PASS；无法修复项如实写入 `uncertainty_no
 - `references/severity-rubric.md` — 严重度判据
 - `references/output-schema.md` — 字段规范与 contract 适配
 - `references/example-output.md` — 最小示例（示意输出，非正式案例结果）
+- `references/audit-checklist.md` — 供评审/研究者独立复核结果的人工清单
 - `scripts/extract_structure.py` — 结构提取（仅标准库，Python≥3.8）
 - `scripts/verify_audit.py` — 自动复核（仅标准库，Python≥3.8）
