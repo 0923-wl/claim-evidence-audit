@@ -1,4 +1,4 @@
-# claim-evidence-audit · 论文逻辑与论证审查 Skill
+# claim-evidence-audit · 论文逻辑与论证审查 Skill (v2.0)
 
 对科研论文执行**主张抽取 → 证据比对 → 推理链核查 → 跨章节一致性 →
 可解释严重度分级 → 可执行修订建议**的结构化审查，产出逐条带原文逐字定位、
@@ -29,7 +29,8 @@ python scripts/verify_audit.py --result result.json --source paper_text.txt --ou
 | `references/severity-rubric.md` | 严重度四级判据 |
 | `references/output-schema.md` | result.json 字段规范 |
 | `references/example-output.md` | 最小调用示例（自造文本，示意输出） |
-| `scripts/verify_audit.py` | 自动复核脚本（仅标准库） |
+| `scripts/extract_structure.py` | 确定性结构提取：章节/段落/句子索引（仅标准库） |
+| `scripts/verify_audit.py` | 自动复核脚本：schema/摘录子串/结构一致性/空话拦截（仅标准库） |
 | `SUBMISSION.md` | 挑战提交说明（好任务/好作品/好效果） |
 
 ## 设计原则

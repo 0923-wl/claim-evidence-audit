@@ -184,6 +184,7 @@ def main():
     ap.add_argument("--result", required=True)
     ap.add_argument("--source", default="")
     ap.add_argument("--case", default="")
+    ap.add_argument("--structure", default="")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -222,6 +223,39 @@ def main():
                 contract = json.load(f).get("output_contract")
         except Exception:
             contract = None
+
+    # G. structure.json 一致性（若提供）
+    structure = None
+    if args.structure and os.path.exists(args.structure):
+        try:
+            with open(args.structure, "r", encoding="utf-8") as f:
+                structure = json.load(f)
+        except Exception:
+            structure = None
+    if structure:
+        sec_titles = {str(s.get("title", "")).strip().lower()
+                      for s in structure.get("sections", [])}
+        sec_titles_norm = set()
+        for t in sec_titles:
+            sec_titles_norm.add(t)
+            sec_titles_norm.add(re.sub(r"^\d+(\.\d+)*\s*", "", t))
+        n_total_par = structure.get("total_paragraphs", 0)
+        for i, fd in enumerate(result.get("findings") or []):
+            if not isinstance(fd, dict):
+                continue
+            loc = fd.get("location") or {}
+            sec = str(loc.get("section", "")).strip().lower()
+            if sec and sec_titles and sec not in sec_titles_norm \
+                    and not any(sec.endswith(t) or t.endswith(sec)
+                                for t in sec_titles_norm):
+                warnings.append(f"G[{i}]({fd.get('id')}) location.section "
+                                f"{loc.get('section')!r} 不在结构索引中, 请核对")
+            p = loc.get("paragraph")
+            if isinstance(p, int) and n_total_par and p >= n_total_par:
+                errors.append(f"G[{i}]({fd.get('id')}) paragraph={p} 超出结构索引总段数 {n_total_par}")
+        report["checks"]["structure_consistency"] = "performed"
+    else:
+        report["checks"]["structure_consistency"] = "SKIPPED (structure not provided)"
 
     errors, warnings, info = check_result(result, source_text, contract)
     report["errors"] = errors
