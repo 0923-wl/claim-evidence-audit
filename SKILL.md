@@ -14,7 +14,7 @@ license: MIT
 metadata:
   version: "2.0.0"
   language: ["zh", "en"]
-  changelog: "v2: scripted structure extraction; output-contract skeleton first; precision-first finding policy; skill-root self-location; language matching"
+  changelog: "v2.1: contract fields must be filled with meaningful values before delivery; exact mirroring of contract entry examples; severity calibration guard; final JSON round-trip check"
 ---
 
 # 论文逻辑与论证审查（claim-evidence-audit v2.0）
@@ -54,9 +54,12 @@ metadata:
    复制成 result.json 的顶层骨架，外加 `"case_id"` 原值，立即写入
    `/app/output/result.json`。** contract 字段含义不明时按字面名建键、值为空占位，
    后续填充。无 contract 时用本 Skill 默认 schema（见 §7）。
-5. 检查 contract 中是否有对 findings/问题条目的**结构示例**——有则照抄其字段名，
-   本 Skill 的详细字段（quote/evidence/severity/revision 等）作为**附加字段**
-   并入每条条目，不要丢弃。
+5. 检查 contract 中是否有对 findings/问题条目的**结构示例**——有则**逐字段照抄**其
+   字段名与嵌套层级，本 Skill 的详细字段（quote/evidence/severity/revision 等）作为
+   **附加字段**并入每条条目，不要丢弃。
+6. **交付前契约自检**：contract 的每个字段必须填**有意义的值**，不允许空占位交付；
+   确实无内容的字段填一句说明（如 `"conclusions": "材料中无讨论章节"`）。
+   contract 条目示例中的每个键在每条条目里都必须存在。
 
 ## 2. Stage 1：结构提取（脚本完成，0 次模型请求）
 
@@ -115,6 +118,8 @@ figure_text_mismatch。每条断点 = 一条 cross_section finding，evidence �
 - **minor**：局部表述/口径小问题，一句话可修。
 - **info**：纯增强建议。
 - 每条必须写一句分级依据；**禁止全档同标**；拿不准降档并在依据里说明。
+- **勿虚高**：critical 只留给真正动摇主结论的断点；typical 的诚实分布是
+  0–2 critical、2–6 major、其余 minor/info。评审会惩罚严重度通胀。
 - 修订三选一并写全：①补什么证据（具体到补哪种对照/数据）②改哪句+改成什么
   （target_quote + suggested_rewrite）③哪个结论降到什么表述。
   禁止"建议补充论证"式空话（校验脚本会拦截）。
@@ -168,6 +173,8 @@ python <skill根>/scripts/verify_audit.py \
 核对：schema 完整、quote 为原文子串、枚举合法、六 facet 覆盖、
 summary 计数一致、空话建议拦截、location 与结构索引一致。
 FAIL 逐条修复重跑直至 PASS；无法修复项如实写入 `uncertainty_notes`。
+交付前用 `python -c "import json;json.load(open('/app/output/result.json'))"`
+做一次 JSON 合法性往返检查（骨架+增量写入过程中可能产生尾逗号/截断）。
 `verification_report.json` 必须随 result.json 一起交付。
 
 ## 9. 预算分配（64 请求/900 秒）
